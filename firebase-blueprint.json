@@ -1,0 +1,503 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer or staff profile for PreOrder.com.bd.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized CRM administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "manager"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "PricingConfig": {
+      "title": "PricingConfig",
+      "description": "Live offshore sourcing exchange rates, air freight, and fee settings.",
+      "type": "object",
+      "properties": {
+        "usdToBdt": { "type": "number" },
+        "gbpToBdt": { "type": "number" },
+        "aedToBdt": { "type": "number" },
+        "cnyToBdt": { "type": "number" },
+        "myrToBdt": { "type": "number" },
+        "thbToBdt": { "type": "number" },
+        "usaUkFreightPerKg": { "type": "number" },
+        "regionalFreightPerKg": { "type": "number" },
+        "aliexpressFreightPerKg": { "type": "number" },
+        "serviceFeePercent": { "type": "number" },
+        "advanceMinPercent": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "usdToBdt",
+        "gbpToBdt",
+        "aedToBdt",
+        "cnyToBdt",
+        "myrToBdt",
+        "thbToBdt",
+        "usaUkFreightPerKg",
+        "regionalFreightPerKg",
+        "aliexpressFreightPerKg",
+        "serviceFeePercent",
+        "advanceMinPercent",
+        "updatedAt"
+      ]
+    },
+    "StorePaymentConfig": {
+      "title": "StorePaymentConfig",
+      "description": "Publicly readable payment numbers, bank account, and WhatsApp desk number managed by admin.",
+      "type": "object",
+      "properties": {
+        "bkashNumber": { "type": "string", "maxLength": 30 },
+        "bkashType": { "type": "string", "enum": ["Merchant", "Personal", "Agent"] },
+        "nagadNumber": { "type": "string", "maxLength": 30 },
+        "nagadType": { "type": "string", "enum": ["Merchant", "Personal"] },
+        "bankDetails": { "type": "string", "maxLength": 240 },
+        "whatsappSupport": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bkashNumber",
+        "bkashType",
+        "nagadNumber",
+        "nagadType",
+        "bankDetails",
+        "whatsappSupport",
+        "updatedAt"
+      ]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Curated international product available for one-click offshore pre-order.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Laptops & Tablets",
+            "Smartphones",
+            "Audio & Cameras",
+            "PC Components",
+            "Smartwatches & Wearables",
+            "Gaming & Consoles",
+            "Fashion & Accessories",
+            "Beauty & Home"
+          ]
+        },
+        "hub": {
+          "type": "string",
+          "enum": ["USA", "UK", "Dubai", "China", "Malaysia/TH", "AliExpress"]
+        },
+        "originCurrency": {
+          "type": "string",
+          "enum": ["USD", "GBP", "AED", "CNY", "MYR", "THB"]
+        },
+        "originPrice": { "type": "number" },
+        "estimatedWeightKg": { "type": "number" },
+        "allInclusiveBdt": { "type": "number" },
+        "advance50Bdt": { "type": "number" },
+        "deliveryWindow": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "specs": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "title",
+        "brand",
+        "category",
+        "hub",
+        "originCurrency",
+        "originPrice",
+        "estimatedWeightKg",
+        "allInclusiveBdt",
+        "advance50Bdt",
+        "deliveryWindow",
+        "imageUrl",
+        "sourceUrl",
+        "specs",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PreOrder": {
+      "title": "PreOrder",
+      "description": "International pre-order quote, payment, and CRM fulfillment record.",
+      "type": "object",
+      "properties": {
+        "trackingCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "deliveryDistrict": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+        },
+        "hub": {
+          "type": "string",
+          "enum": ["USA", "UK", "Dubai", "China", "Malaysia/TH", "AliExpress"]
+        },
+        "marketplace": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "productUrl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 600
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "variantSpec": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Laptops & Tablets",
+            "Smartphones",
+            "Audio & Cameras",
+            "PC Components",
+            "Smartwatches & Wearables",
+            "Gaming & Consoles",
+            "Fashion & Accessories",
+            "Beauty & Home"
+          ]
+        },
+        "quantity": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "foreignCurrency": {
+          "type": "string",
+          "enum": ["USD", "GBP", "AED", "CNY", "MYR", "THB"]
+        },
+        "foreignPrice": { "type": "number" },
+        "exchangeRate": { "type": "number" },
+        "freightBdt": { "type": "number" },
+        "customsDutyBdt": { "type": "number" },
+        "serviceFeeBdt": { "type": "number" },
+        "totalBdt": { "type": "number" },
+        "advancePercent": { "type": "number" },
+        "advanceAmountBdt": { "type": "number" },
+        "balanceDueBdt": { "type": "number" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["bKash", "Nagad", "Card", "Bank Transfer"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Unpaid", "Advance Submitted", "50% Verified", "100% Paid", "Refunded"]
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Quote Requested",
+            "Quote Approved",
+            "Purchased Overseas",
+            "At Origin Hub",
+            "In Air Transit",
+            "Customs Cleared",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        "supplierOrderRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "airwayBillNo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "localCourierRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "customerNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "crmInternalNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "userId",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "deliveryDistrict",
+        "deliveryAddress",
+        "hub",
+        "marketplace",
+        "productUrl",
+        "productName",
+        "variantSpec",
+        "category",
+        "quantity",
+        "weightKg",
+        "foreignCurrency",
+        "foreignPrice",
+        "exchangeRate",
+        "freightBdt",
+        "customsDutyBdt",
+        "serviceFeeBdt",
+        "totalBdt",
+        "advancePercent",
+        "advanceAmountBdt",
+        "balanceDueBdt",
+        "paymentMethod",
+        "paymentStatus",
+        "transactionId",
+        "status",
+        "supplierOrderRef",
+        "airwayBillNo",
+        "localCourierRef",
+        "customerNote",
+        "crmInternalNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderTrackingPublic": {
+      "title": "OrderTrackingPublic",
+      "description": "Sanitized public milestone status keyed by tracking code (contains zero PII).",
+      "type": "object",
+      "properties": {
+        "trackingCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "hub": {
+          "type": "string",
+          "enum": ["USA", "UK", "Dubai", "China", "Malaysia/TH", "AliExpress"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Quote Requested",
+            "Quote Approved",
+            "Purchased Overseas",
+            "At Origin Hub",
+            "In Air Transit",
+            "Customs Cleared",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        "airwayBillNo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "localCourierRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "customerNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "orderId",
+        "userId",
+        "productName",
+        "hub",
+        "status",
+        "airwayBillNo",
+        "localCourierRef",
+        "customerNote",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile storing contact and default delivery info."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "CRM admin access registry."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PricingConfig" },
+      "description": "Pricing engine parameters for PreOrder.com.bd."
+    },
+    "/store_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StorePaymentConfig" },
+      "description": "Store payment account numbers and WhatsApp support desk contact."
+    },
+    "/catalog_products/{productId}": {
+      "schema": { "$ref": "#/entities/CatalogProduct" },
+      "description": "Curated global products ready for one-click offshore pre-order."
+    },
+    "/preorders/{orderId}": {
+      "schema": { "$ref": "#/entities/PreOrder" },
+      "description": "Full pre-order quote, advance payment, and CRM pipeline document."
+    },
+    "/order_tracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/OrderTrackingPublic" },
+      "description": "Zero-PII public shipment milestone lookup keyed by trackingCode."
+    }
+  }
+}

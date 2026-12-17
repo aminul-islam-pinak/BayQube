@@ -1,0 +1,6 @@
+{
+  "name": "PreOrder.com.bd — Global Pre-Order & CRM",
+  "description": "Pre-order authentic tech, gadgets, and global products from USA, UK, Dubai, China, Malaysia, Thailand, and AliExpress to Bangladesh with all-inclusive BDT pricing and full CRM fulfillment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

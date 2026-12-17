@@ -1,0 +1,438 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document (zero data, read-only ping)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Global Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackingCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'aminulislam2025.skz@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidHub(hub) {
+      return hub in ['USA', 'UK', 'Dubai', 'China', 'Malaysia/TH', 'AliExpress'];
+    }
+
+    function isValidCurrency(curr) {
+      return curr in ['USD', 'GBP', 'AED', 'CNY', 'MYR', 'THB'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Laptops & Tablets',
+        'Smartphones',
+        'Audio & Cameras',
+        'PC Components',
+        'Smartwatches & Wearables',
+        'Gaming & Consoles',
+        'Fashion & Accessories',
+        'Beauty & Home'
+      ];
+    }
+
+    function isValidOrderStatus(st) {
+      return st in [
+        'Quote Requested',
+        'Quote Approved',
+        'Purchased Overseas',
+        'At Origin Hub',
+        'In Air Transit',
+        'Customs Cleared',
+        'Delivered',
+        'Cancelled'
+      ];
+    }
+
+    function isValidPaymentMethod(pm) {
+      return pm in ['bKash', 'Nagad', 'Card', 'Bank Transfer'];
+    }
+
+    function isValidPaymentStatus(ps) {
+      return ps in ['Unpaid', 'Advance Submitted', '50% Verified', '100% Paid', 'Refunded'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'district', 'address', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 24))
+        && (!data.keys().hasAny(['district']) || (data.district is string && data.district.size() <= 60))
+        && (!data.keys().hasAny(['address']) || (data.address is string && data.address.size() <= 300))
+        && data.role in ['customer', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['owner', 'manager']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPricingConfig(data) {
+      return data.keys().hasAll([
+          'usdToBdt', 'gbpToBdt', 'aedToBdt', 'cnyToBdt', 'myrToBdt', 'thbToBdt',
+          'usaUkFreightPerKg', 'regionalFreightPerKg', 'aliexpressFreightPerKg',
+          'serviceFeePercent', 'advanceMinPercent', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'usdToBdt', 'gbpToBdt', 'aedToBdt', 'cnyToBdt', 'myrToBdt', 'thbToBdt',
+          'usaUkFreightPerKg', 'regionalFreightPerKg', 'aliexpressFreightPerKg',
+          'serviceFeePercent', 'advanceMinPercent', 'updatedAt'
+        ])
+        && data.usdToBdt is number && data.usdToBdt > 0 && data.usdToBdt <= 1000
+        && data.gbpToBdt is number && data.gbpToBdt > 0 && data.gbpToBdt <= 1000
+        && data.aedToBdt is number && data.aedToBdt > 0 && data.aedToBdt <= 1000
+        && data.cnyToBdt is number && data.cnyToBdt > 0 && data.cnyToBdt <= 1000
+        && data.myrToBdt is number && data.myrToBdt > 0 && data.myrToBdt <= 1000
+        && data.thbToBdt is number && data.thbToBdt > 0 && data.thbToBdt <= 1000
+        && data.usaUkFreightPerKg is number && data.usaUkFreightPerKg >= 0 && data.usaUkFreightPerKg <= 50000
+        && data.regionalFreightPerKg is number && data.regionalFreightPerKg >= 0 && data.regionalFreightPerKg <= 50000
+        && data.aliexpressFreightPerKg is number && data.aliexpressFreightPerKg >= 0 && data.aliexpressFreightPerKg <= 50000
+        && data.serviceFeePercent is number && data.serviceFeePercent >= 0 && data.serviceFeePercent <= 50
+        && data.advanceMinPercent is number && data.advanceMinPercent >= 10 && data.advanceMinPercent <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStorePaymentConfig(data) {
+      return data.keys().hasAll([
+          'bkashNumber', 'bkashType', 'nagadNumber', 'nagadType',
+          'bankDetails', 'whatsappSupport', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bkashNumber', 'bkashType', 'nagadNumber', 'nagadType',
+          'bankDetails', 'whatsappSupport', 'updatedAt'
+        ])
+        && data.bkashNumber is string && data.bkashNumber.size() <= 30
+        && data.bkashType in ['Merchant', 'Personal', 'Agent']
+        && data.nagadNumber is string && data.nagadNumber.size() <= 30
+        && data.nagadType in ['Merchant', 'Personal']
+        && data.bankDetails is string && data.bankDetails.size() <= 240
+        && data.whatsappSupport is string && data.whatsappSupport.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogProduct(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'brand', 'category', 'hub', 'originCurrency', 'originPrice',
+          'estimatedWeightKg', 'allInclusiveBdt', 'advance50Bdt', 'deliveryWindow',
+          'imageUrl', 'sourceUrl', 'specs', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'brand', 'category', 'hub', 'originCurrency', 'originPrice',
+          'estimatedWeightKg', 'allInclusiveBdt', 'advance50Bdt', 'deliveryWindow',
+          'imageUrl', 'sourceUrl', 'specs', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && isValidCategory(data.category)
+        && isValidHub(data.hub)
+        && isValidCurrency(data.originCurrency)
+        && data.originPrice is number && data.originPrice > 0 && data.originPrice <= 1000000
+        && data.estimatedWeightKg is number && data.estimatedWeightKg > 0 && data.estimatedWeightKg <= 100
+        && data.allInclusiveBdt is number && data.allInclusiveBdt > 0 && data.allInclusiveBdt <= 50000000
+        && data.advance50Bdt is number && data.advance50Bdt > 0 && data.advance50Bdt <= 50000000
+        && data.deliveryWindow is string && data.deliveryWindow.size() >= 2 && data.deliveryWindow.size() <= 60
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.sourceUrl is string && data.sourceUrl.size() <= 500
+        && data.specs is string && data.specs.size() <= 300
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreOrder(data) {
+      return data.keys().hasAll([
+          'trackingCode', 'userId', 'customerName', 'customerPhone', 'customerEmail',
+          'deliveryDistrict', 'deliveryAddress', 'hub', 'marketplace', 'productUrl',
+          'productName', 'variantSpec', 'category', 'quantity', 'weightKg',
+          'foreignCurrency', 'foreignPrice', 'exchangeRate', 'freightBdt',
+          'customsDutyBdt', 'serviceFeeBdt', 'totalBdt', 'advancePercent',
+          'advanceAmountBdt', 'balanceDueBdt', 'paymentMethod', 'paymentStatus',
+          'transactionId', 'status', 'supplierOrderRef', 'airwayBillNo',
+          'localCourierRef', 'customerNote', 'crmInternalNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackingCode', 'userId', 'customerName', 'customerPhone', 'customerEmail',
+          'deliveryDistrict', 'deliveryAddress', 'hub', 'marketplace', 'productUrl',
+          'productName', 'variantSpec', 'category', 'quantity', 'weightKg',
+          'foreignCurrency', 'foreignPrice', 'exchangeRate', 'freightBdt',
+          'customsDutyBdt', 'serviceFeeBdt', 'totalBdt', 'advancePercent',
+          'advanceAmountBdt', 'balanceDueBdt', 'paymentMethod', 'paymentStatus',
+          'transactionId', 'status', 'supplierOrderRef', 'airwayBillNo',
+          'localCourierRef', 'customerNote', 'crmInternalNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidTrackingCode(data.trackingCode)
+        && isValidId(data.userId)
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 24
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160
+        && data.deliveryDistrict is string && data.deliveryDistrict.size() >= 2 && data.deliveryDistrict.size() <= 60
+        && data.deliveryAddress is string && data.deliveryAddress.size() >= 4 && data.deliveryAddress.size() <= 300
+        && isValidHub(data.hub)
+        && data.marketplace is string && data.marketplace.size() >= 2 && data.marketplace.size() <= 60
+        && data.productUrl is string && data.productUrl.size() >= 4 && data.productUrl.size() <= 600
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 160
+        && data.variantSpec is string && data.variantSpec.size() <= 140
+        && isValidCategory(data.category)
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 50
+        && data.weightKg is number && data.weightKg > 0 && data.weightKg <= 100
+        && isValidCurrency(data.foreignCurrency)
+        && data.foreignPrice is number && data.foreignPrice > 0 && data.foreignPrice <= 1000000
+        && data.exchangeRate is number && data.exchangeRate > 0 && data.exchangeRate <= 1000
+        && data.freightBdt is number && data.freightBdt >= 0 && data.freightBdt <= 5000000
+        && data.customsDutyBdt is number && data.customsDutyBdt >= 0 && data.customsDutyBdt <= 10000000
+        && data.serviceFeeBdt is number && data.serviceFeeBdt >= 0 && data.serviceFeeBdt <= 5000000
+        && data.totalBdt is number && data.totalBdt > 0 && data.totalBdt <= 50000000
+        && data.advancePercent is number && data.advancePercent >= 50 && data.advancePercent <= 100
+        && data.advanceAmountBdt is number && data.advanceAmountBdt >= 0 && data.advanceAmountBdt <= 50000000
+        && data.balanceDueBdt is number && data.balanceDueBdt >= 0 && data.balanceDueBdt <= 50000000
+        && isValidPaymentMethod(data.paymentMethod)
+        && isValidPaymentStatus(data.paymentStatus)
+        && data.transactionId is string && data.transactionId.size() <= 80
+        && isValidOrderStatus(data.status)
+        && data.supplierOrderRef is string && data.supplierOrderRef.size() <= 80
+        && data.airwayBillNo is string && data.airwayBillNo.size() <= 80
+        && data.localCourierRef is string && data.localCourierRef.size() <= 80
+        && data.customerNote is string && data.customerNote.size() <= 400
+        && data.crmInternalNote is string && data.crmInternalNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTrackingPublic(data) {
+      return data.keys().hasAll([
+          'trackingCode', 'orderId', 'userId', 'productName', 'hub',
+          'status', 'airwayBillNo', 'localCourierRef', 'customerNote', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackingCode', 'orderId', 'userId', 'productName', 'hub',
+          'status', 'airwayBillNo', 'localCourierRef', 'customerNote', 'updatedAt'
+        ])
+        && isValidTrackingCode(data.trackingCode)
+        && isValidId(data.orderId)
+        && isValidId(data.userId)
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 160
+        && isValidHub(data.hub)
+        && isValidOrderStatus(data.status)
+        && data.airwayBillNo is string && data.airwayBillNo.size() <= 80
+        && data.localCourierRef is string && data.localCourierRef.size() <= 80
+        && data.customerNote is string && data.customerNote.size() <= 400
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && (incoming().role == 'customer' || isBootstrappedOwner())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'district', 'address', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminMember(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isBootstrappedOwner();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'pricing_config' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId)
+        && settingId == 'pricing_config'
+        && isAdmin()
+        && isValidPricingConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /store_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'store_payment' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId)
+        && settingId == 'store_payment'
+        && isAdmin()
+        && isValidStorePaymentConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /catalog_products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidCatalogProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidCatalogProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /preorders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (
+        isVerifiedUser() && resource.data.userId == request.auth.uid
+      );
+      allow create: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidPreOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/order_tracking/$(incoming().trackingCode))
+        && (
+          isAdmin() || (
+            incoming().status == 'Quote Requested'
+            && incoming().paymentStatus in ['Unpaid', 'Advance Submitted']
+            && incoming().supplierOrderRef == ''
+            && incoming().airwayBillNo == ''
+            && incoming().localCourierRef == ''
+            && incoming().crmInternalNote == ''
+          )
+        );
+      allow update: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidPreOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().trackingCode == existing().trackingCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().userId == request.auth.uid
+            && !(existing().status in ['Delivered', 'Cancelled'])
+            && (
+              (
+                existing().status in ['Quote Requested', 'Quote Approved']
+                && incoming().status == existing().status
+                && incoming().paymentStatus == 'Advance Submitted'
+                && incoming().transactionId.size() >= 4
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'paymentMethod', 'paymentStatus', 'transactionId', 'updatedAt'
+                ])
+              ) || (
+                existing().status in ['Quote Requested', 'Quote Approved']
+                && incoming().status == 'Cancelled'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'customerNote', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /order_tracking/{trackingCode} {
+      allow get: if isValidTrackingCode(trackingCode);
+      allow list: if isAdmin();
+      allow create: if isValidTrackingCode(trackingCode)
+        && isVerifiedUser()
+        && isValidOrderTrackingPublic(incoming())
+        && incoming().trackingCode == trackingCode
+        && incoming().userId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/preorders/$(incoming().orderId))
+        && (isAdmin() || incoming().status == 'Quote Requested');
+      allow update: if isValidTrackingCode(trackingCode)
+        && isVerifiedUser()
+        && isValidOrderTrackingPublic(incoming())
+        && incoming().trackingCode == existing().trackingCode
+        && incoming().orderId == existing().orderId
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().userId == request.auth.uid
+            && existing().status in ['Quote Requested', 'Quote Approved']
+            && incoming().status == 'Cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'customerNote', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidTrackingCode(trackingCode) && isAdmin();
+    }
+  }
+}
