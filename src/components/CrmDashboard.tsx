@@ -23,9 +23,11 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   Trash2,
   Truck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -43,7 +45,11 @@ import {
 } from '../lib/pricing';
 import {
   deleteCatalogProduct,
+  fetchAdminMembers,
   fetchAllCrmPreOrders,
+  fetchRegisteredUsers,
+  removeAdminMember,
+  saveAdminMember,
   saveCatalogProduct,
   savePricingConfig,
   saveStorePaymentConfig,
@@ -60,6 +66,8 @@ import {
   getAutoInvoiceNumber,
 } from '../lib/quoteDispatch';
 import {
+  AdminMember,
+  AdminRole,
   BOOTSTRAPPED_ADMIN_EMAIL,
   CatalogProduct,
   HUB_REGIONS,
@@ -73,6 +81,7 @@ import {
   PricingConfig,
   ProductCategory,
   StorePaymentConfig,
+  UserProfile,
 } from '../types/preorder';
 import { CrmInvoiceModal } from './CrmInvoiceModal';
 import { CrmOrderInspector } from './CrmOrderInspector';
@@ -86,6 +95,7 @@ type CrmSection =
   | 'invoices'
   | 'customers'
   | 'catalog'
+  | 'team'
   | 'pricing';
 
 type ShipmentFilter = 'all' | 'to_buy' | 'no_tracking' | 'on_way' | 'delivered';
@@ -234,6 +244,21 @@ export function CrmDashboard({
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Team & Admin Access State
+  const [adminMembers, setAdminMembers] = useState<AdminMember[]>([]);
+  const [registeredUsers, setRegisteredUsers] = useState<UserProfile[]>([]);
+  const [loadingTeam, setLoadingTeam] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
+  const [adminUidInput, setAdminUidInput] = useState('');
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [adminRoleInput, setAdminRoleInput] = useState<AdminRole>('manager');
+  const [savingAdmin, setSavingAdmin] = useState(false);
+  const [confirmRemoveAdminUid, setConfirmRemoveAdminUid] = useState<string | null>(null);
+  const [teamError, setTeamError] = useState<string | null>(null);
+
+  const isBootstrappedOwner =
+    user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+
   useEffect(() => {
     setFxForm(pricingConfig);
   }, [pricingConfig]);
@@ -272,9 +297,25 @@ export function CrmDashboard({
     }
   }, [authReady, user, isAdmin]);
 
+  const loadTeamDirectory = useCallback(async () => {
+    if (!authReady || !user || !isAdmin) return;
+    setLoadingTeam(true);
+    try {
+      const [adminsList, usersList] = await Promise.all([
+        fetchAdminMembers(),
+        fetchRegisteredUsers(),
+      ]);
+      setAdminMembers(adminsList);
+      setRegisteredUsers(usersList);
+    } finally {
+      setLoadingTeam(false);
+    }
+  }, [authReady, user, isAdmin]);
+
   useEffect(() => {
     void loadCrmOrders();
-  }, [loadCrmOrders]);
+    void loadTeamDirectory();
+  }, [loadCrmOrders, loadTeamDirectory]);
 
   const kpis = useMemo(() => {
     const active = orders.filter((o) => o.status !== 'Cancelled');
@@ -600,6 +641,85 @@ export function CrmDashboard({
     }
   };
 
+  const handleGrantAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isBootstrappedOwner) return;
+    setTeamError(null);
+    setCrmNotice(null);
+    const uid = adminUidInput.trim();
+    const email = adminEmailInput.trim().toLowerCase();
+    if (!uid || !email || !email.includes('@')) {
+      setTeamError('Select a signed-in user or enter a valid Gmail and Firebase UID.');
+      return;
+    }
+    setSavingAdmin(true);
+    try {
+      await saveAdminMember({ uid, email, role: adminRoleInput });
+      setAdminUidInput('');
+      setAdminEmailInput('');
+      setAdminRoleInput('manager');
+      await loadTeamDirectory();
+      setCrmNotice(`CRM access (${adminRoleInput}) granted to ${email}.`);
+    } catch (err) {
+      setTeamError(err instanceof Error ? err.message : 'Could not grant admin access.');
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const handleToggleAdminRole = async (member: AdminMember) => {
+    if (!isBootstrappedOwner) return;
+    setSavingAdmin(true);
+    setTeamError(null);
+    setCrmNotice(null);
+    const nextRole: AdminRole = member.role === 'owner' ? 'manager' : 'owner';
+    try {
+      await saveAdminMember({
+        uid: member.uid,
+        email: member.email,
+        role: nextRole,
+      });
+      await loadTeamDirectory();
+      setCrmNotice(`Updated ${member.email} role to ${nextRole}.`);
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const handleRemoveAdmin = async (member: AdminMember) => {
+    if (!isBootstrappedOwner) return;
+    setSavingAdmin(true);
+    setTeamError(null);
+    setCrmNotice(null);
+    try {
+      await removeAdminMember(member.uid);
+      setConfirmRemoveAdminUid(null);
+      await loadTeamDirectory();
+      setCrmNotice(`Revoked CRM access for ${member.email}.`);
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const candidateUsers = useMemo(() => {
+    const adminUids = new Set(adminMembers.map((a) => a.uid));
+    const q = userSearch.trim().toLowerCase();
+    return registeredUsers
+      .filter(
+        (u) =>
+          u.email.toLowerCase() !== BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
+          !adminUids.has(u.uid)
+      )
+      .filter((u) => {
+        if (!q) return true;
+        return (
+          u.email.toLowerCase().includes(q) ||
+          u.displayName.toLowerCase().includes(q) ||
+          u.uid.toLowerCase().includes(q)
+        );
+      });
+  }, [registeredUsers, adminMembers, userSearch]);
+
   const selectSection = (section: CrmSection) => {
     setActiveSection(section);
     setMobileNavOpen(false);
@@ -685,7 +805,10 @@ export function CrmDashboard({
     },
     {
       group: 'Manage',
-      items: [{ id: 'pricing', label: 'FX & Pricing', icon: Settings }],
+      items: [
+        { id: 'team', label: 'Team & Admins', icon: ShieldCheck, badge: adminMembers.length + 1 },
+        { id: 'pricing', label: 'FX & Pricing', icon: Settings },
+      ],
     },
   ];
 
@@ -2455,6 +2578,286 @@ export function CrmDashboard({
                   {savingPayment ? 'Saving Accounts...' : 'Save Payment & Support Details'}
                 </button>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* TEAM & ADMIN ACCESS */}
+        {activeSection === 'team' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display text-2xl font-bold text-slate-900">
+                  Team &amp; Admin Access
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  grant or revoke BayQube CRM console access for your staff members
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadTeamDirectory()}
+                disabled={loadingTeam}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingTeam ? 'animate-spin' : ''}`} />
+                Refresh Users
+              </button>
+            </div>
+
+            {teamError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs">
+                {teamError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left: Grant Access Form */}
+              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-lg bg-[#FFA500]/15 text-amber-700 flex items-center justify-center shrink-0">
+                    <UserPlus className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-slate-900">
+                      Add CRM Admin / Staff
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Ask your staff member to click Sign In once on BayQube, then pick them below.
+                    </p>
+                  </div>
+                </div>
+
+                {!isBootstrappedOwner ? (
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
+                    Only the primary owner (<span className="font-mono">{BOOTSTRAPPED_ADMIN_EMAIL}</span>)
+                    can grant or remove CRM admin permissions.
+                  </div>
+                ) : (
+                  <>
+                    {/* Quick Pick from Registered Google Users */}
+                    <div className="space-y-2">
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        Quick-Pick Signed-In User ({candidateUsers.length})
+                      </label>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={userSearch}
+                          onChange={(e) => setUserSearch(e.target.value)}
+                          placeholder="Filter by Gmail or name..."
+                          className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                        />
+                      </div>
+
+                      <div className="max-h-44 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-slate-50/50">
+                        {candidateUsers.length === 0 ? (
+                          <p className="p-3 text-[11px] text-slate-500 text-center">
+                            No pending signed-in users found. Ask them to sign in once on the storefront, or enter UID below.
+                          </p>
+                        ) : (
+                          candidateUsers.map((u) => {
+                            const selected = adminUidInput === u.uid;
+                            return (
+                              <button
+                                key={u.uid}
+                                type="button"
+                                onClick={() => {
+                                  setAdminUidInput(u.uid);
+                                  setAdminEmailInput(u.email);
+                                  setTeamError(null);
+                                }}
+                                className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  selected ? 'bg-amber-50' : 'hover:bg-white'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-slate-900 truncate">
+                                    {u.displayName}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                                    selected
+                                      ? 'bg-[#FFA500] text-slate-950'
+                                      : 'bg-slate-200 text-slate-700'
+                                  }`}
+                                >
+                                  {selected ? 'Selected' : 'Select'}
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+
+                    <form onSubmit={(e) => void handleGrantAdmin(e)} className="space-y-3 pt-2 border-t border-slate-200">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Staff Gmail Address
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          maxLength={160}
+                          value={adminEmailInput}
+                          onChange={(e) => setAdminEmailInput(e.target.value)}
+                          placeholder="staff@gmail.com"
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Firebase User UID
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={128}
+                          value={adminUidInput}
+                          onChange={(e) => setAdminUidInput(e.target.value)}
+                          placeholder="Auto-filled when you pick a user above"
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          CRM Role
+                        </label>
+                        <select
+                          value={adminRoleInput}
+                          onChange={(e) => setAdminRoleInput(e.target.value as AdminRole)}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                        >
+                          <option value="manager">Manager (Orders, Quotes, Invoices, Catalog)</option>
+                          <option value="owner">Co-Owner (Full CRM Access)</option>
+                        </select>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={savingAdmin}
+                        className="w-full py-2.5 text-xs font-bold text-slate-950 bg-[#FFA500] hover:bg-[#EB9600] rounded-lg shadow-sm cursor-pointer disabled:opacity-60"
+                      >
+                        {savingAdmin ? 'Granting Access...' : 'Grant CRM Admin Access'}
+                      </button>
+                    </form>
+                  </>
+                )}
+              </div>
+
+              {/* Right: Active Team Roster */}
+              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-slate-900">
+                      Authorized CRM Team ({adminMembers.length + 1})
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Only Google accounts listed here can open the BayQube CRM console
+                    </p>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-200">
+                  {/* Primary Bootstrapped Owner (Immutable) */}
+                  <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/40">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-sm text-slate-900 truncate">
+                          {BOOTSTRAPPED_ADMIN_EMAIL}
+                        </p>
+                        <span className="px-2 py-0.5 rounded bg-slate-950 text-[#FFA500] text-[10px] font-bold">
+                          Primary Owner
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Protected root account · Full control over orders, pricing &amp; team permissions
+                      </p>
+                    </div>
+                  </div>
+
+                  {adminMembers.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-500">
+                      No additional staff admins added yet.
+                    </div>
+                  ) : (
+                    adminMembers.map((member) => (
+                      <div
+                        key={member.uid}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-sm text-slate-900 truncate">
+                              {member.email}
+                            </p>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-semibold capitalize ${
+                                member.role === 'owner'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {member.role}
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] text-slate-500 mt-0.5 truncate">
+                            UID: {member.uid}
+                          </p>
+                        </div>
+
+                        {isBootstrappedOwner && (
+                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                            <button
+                              type="button"
+                              disabled={savingAdmin}
+                              onClick={() => void handleToggleAdminRole(member)}
+                              className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer disabled:opacity-50"
+                            >
+                              {member.role === 'owner' ? 'Set Manager' : 'Set Owner'}
+                            </button>
+
+                            {confirmRemoveAdminUid === member.uid ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={savingAdmin}
+                                  onClick={() => void handleRemoveAdmin(member)}
+                                  className="px-2.5 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md cursor-pointer"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveAdminUid(null)}
+                                  className="px-2 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer"
+                                >
+                                  No
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmRemoveAdminUid(member.uid)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

@@ -225,3 +225,12 @@ export interface UserProfile {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type AdminRole = 'owner' | 'manager';
+
+export interface AdminMember {
+  uid: string;
+  email: string;
+  role: AdminRole;
+  createdAt?: unknown;
+}

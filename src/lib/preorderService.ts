@@ -21,6 +21,8 @@ import {
   generateTrackingCode,
 } from './pricing';
 import {
+  AdminMember,
+  AdminRole,
   CatalogProduct,
   FIELD_LIMITS,
   HubRegion,
@@ -33,6 +35,7 @@ import {
   PricingConfig,
   ProductCategory,
   StorePaymentConfig,
+  UserProfile,
 } from '../types/preorder';
 
 function sanitizeStr(val: string, maxLen: number): string {
@@ -512,6 +515,61 @@ export async function adminDeletePreOrder(orderId: string, trackingCode: string)
     batch.delete(doc(db, 'preorders', orderId));
     batch.delete(doc(db, 'order_tracking', trackingCode));
     await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchAdminMembers(): Promise<AdminMember[]> {
+  const path = 'admins';
+  try {
+    const q = query(collection(db, path), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as AdminMember);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchRegisteredUsers(): Promise<UserProfile[]> {
+  const path = 'users';
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as UserProfile);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveAdminMember(params: {
+  uid: string;
+  email: string;
+  role: AdminRole;
+}): Promise<void> {
+  const cleanUid = sanitizeStr(params.uid, 128);
+  const cleanEmail = sanitizeStr(params.email, 160).toLowerCase();
+  if (!FIELD_LIMITS.idPattern.test(cleanUid)) {
+    throw new Error('Invalid Firebase User UID format.');
+  }
+  const path = `admins/${cleanUid}`;
+  try {
+    await setDoc(doc(db, 'admins', cleanUid), {
+      uid: cleanUid,
+      email: cleanEmail,
+      role: params.role === 'owner' ? 'owner' : 'manager',
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function removeAdminMember(uid: string): Promise<void> {
+  const cleanUid = sanitizeStr(uid, 128);
+  const path = `admins/${cleanUid}`;
+  try {
+    await deleteDoc(doc(db, 'admins', cleanUid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
