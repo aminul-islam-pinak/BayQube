@@ -24,7 +24,7 @@ const STEPS = [
     num: '04.',
     icon: PackageCheck,
     title: 'Dhaka Clearance & Balance on Delivery',
-    body: 'Orders arrive in 7–15 working days (Dubai, China, MY/TH) or 12–24 working days (USA, UK). Collect free from our Mohakhali/Tejgaon hub or receive doorstep delivery anywhere in Bangladesh.',
+    body: 'Orders arrive in 7–15 working days (Dubai, China, MY/TH) or 12–24 working days (USA, UK). Collect free from our Bashundhara City Shopping Mall hub or receive doorstep delivery anywhere in Bangladesh.',
   },
 ];
 
@@ -94,7 +94,7 @@ export function HowItWorksSection() {
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               Clear terms covering advance booking, customs clearance, delivery timelines, and
-              Bangladesh-wide fulfillment from our Tejgaon / Mohakhali office.
+              Bangladesh-wide fulfillment from our Bashundhara City Shopping Mall, Dhaka office.
             </p>
           </div>
 

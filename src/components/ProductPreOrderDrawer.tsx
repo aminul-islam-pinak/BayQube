@@ -410,7 +410,7 @@ export function ProductPreOrderDrawer({
                   required
                   value={deliveryAddress}
                   onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="House, Road, Area or Mohakhali Pickup"
+                  placeholder="House, Road, Area or Bashundhara City Shopping Mall Pickup"
                   maxLength={FIELD_LIMITS.deliveryAddressMax}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />

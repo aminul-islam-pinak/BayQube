@@ -79,7 +79,7 @@ export const PAYMENT_STATUSES: PaymentStatus[] = [
 
 export const BD_DISTRICTS: string[] = [
   'Dhaka Metro',
-  'Tejgaon / Mohakhali Hub Pickup',
+  'Bashundhara City Shopping Mall Hub Pickup',
   'Chattogram',
   'Sylhet',
   'Rajshahi',

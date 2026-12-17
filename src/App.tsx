@@ -156,7 +156,7 @@ function PreOrderAppShell() {
               Bay<span className="text-[#FFA500]">Qube</span> · Primeway Solution Ltd.
             </p>
             <p className="mt-1 text-slate-400">
-              Arjotpara, Mohakhali Rail Gate, Tejgaon, Dhaka · USA, UK, Dubai, China &amp;
+              Bashundhara City Shopping Mall, Dhaka · USA, UK, Dubai, China &amp;
               AliExpress Pre-Orders
             </p>
           </div>

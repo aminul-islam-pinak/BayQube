@@ -126,7 +126,7 @@ export function CrmInvoiceModal({
               </div>
               <p className="text-xs font-semibold text-slate-800">Primeway Solution Ltd.</p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Arjotpara, Mohakhali Rail Gate, Tejgaon, Dhaka 1215
+                Bashundhara City Shopping Mall, Dhaka 1205
               </p>
               <p className="text-xs text-slate-500">Global Air Freight &amp; Pre-Order Desk</p>
             </div>

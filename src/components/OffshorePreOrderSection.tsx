@@ -235,7 +235,7 @@ export function OffshorePreOrderSection({
       return;
     }
     if (!deliveryAddress.trim() || deliveryAddress.trim().length < 4) {
-      setErrorMsg('Please provide your delivery street address or Mohakhali Hub pickup note.');
+      setErrorMsg('Please provide your delivery street address or Bashundhara City Shopping Mall pickup note.');
       return;
     }
 
@@ -761,7 +761,7 @@ export function OffshorePreOrderSection({
                   required
                   value={deliveryAddress}
                   onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="House, Road, Block, Area (or write Tejgaon / Mohakhali Hub Pickup)"
+                  placeholder="House, Road, Block, Area (or write Bashundhara City Shopping Mall Pickup)"
                   maxLength={FIELD_LIMITS.deliveryAddressMax}
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FFA500]"
                 />
@@ -972,7 +972,7 @@ export function OffshorePreOrderSection({
                   <Truck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <p>
                     <span className="font-semibold text-slate-900">Dhaka Hub or Nationwide:</span>{' '}
-                    Free pickup at Arjotpara, Mohakhali Rail Gate, Tejgaon, Dhaka or doorstep
+                    Free pickup at Bashundhara City Shopping Mall, Dhaka or doorstep
                     courier across Bangladesh.
                   </p>
                 </div>

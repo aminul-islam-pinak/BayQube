@@ -46,7 +46,7 @@ export function buildCustomerQuoteMessage(p: QuoteDispatchPayload): string {
     p.localCourierRef ? `Courier Tracking: ${p.localCourierRef}` : null,
     p.customerNote ? `Note: ${p.customerNote}` : null,
     ``,
-    `48-Hour Full Refund Cancellation Guarantee · Mohakhali/Tejgaon Hub, Dhaka`,
+    `48-Hour Full Refund Cancellation Guarantee · Bashundhara City Shopping Mall Hub, Dhaka`,
   ];
   return lines.filter((line) => line !== null).join('\n');
 }
@@ -126,7 +126,7 @@ export function buildAutoInvoiceMessage(order: PreOrder): string {
     `Balance Due on Delivery: ${formatBdt(order.balanceDueBdt)}`,
     order.airwayBillNo ? `Airway Bill: ${order.airwayBillNo}` : null,
     ``,
-    `Arjotpara, Mohakhali Rail Gate, Tejgaon, Dhaka · BayQube`,
+    `Bashundhara City Shopping Mall, Dhaka · BayQube`,
   ]
     .filter((l) => l !== null)
     .join('\n');
